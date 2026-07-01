@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KilimoChills — Live Unit Telemetry</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#14181A;
+    --panel:#1C2422;
+    --panel-2:#202A27;
+    --line:rgba(242,240,233,0.08);
+    --line-strong:rgba(242,240,233,0.16);
+    --forest:#2D6A4F;
+    --forest-light:#5C9A7E;
+    --solar:#E0A458;
+    --solar-dim:rgba(224,164,88,0.16);
+    --grid-c:#8A9290;
+    --grid-dim:rgba(138,146,144,0.18);
+    --coral:#E2725B;
+    --coral-dim:rgba(226,114,91,0.14);
+    --text:#F2F0E9;
+    --text-dim:#9A9D98;
+    --text-faint:#6B6E69;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{background:var(--bg); color:var(--text); font-family:'Archivo',sans-serif; -webkit-font-smoothing:antialiased;}
+  body{min-height:100vh; padding-bottom:3rem;}
+  .mono{font-family:'JetBrains Mono',monospace;}
+  a{color:inherit; text-decoration:none;}
+
+  .wrap{max-width:980px; margin:0 auto; padding:0 24px;}
+
+  /* ── Top bar ───────────────────────────────────── */
+  .topbar{border-bottom:1px solid var(--line); padding:18px 0;}
+  .topbar-inner{display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;}
+  .brand{display:flex; align-items:center; gap:10px;}
+  .brand-mark{width:9px; height:9px; border-radius:50%; background:var(--forest-light); position:relative;}
+  .brand-mark::after{content:''; position:absolute; inset:-4px; border:1px solid var(--forest-light); border-radius:50%; opacity:0.4; animation:pulse 2.4s ease-out infinite;}
+  @keyframes pulse{0%{transform:scale(0.6); opacity:0.6;} 100%{transform:scale(2.2); opacity:0;}}
+  .brand-name{font-weight:700; font-size:15px; letter-spacing:0.01em;}
+  .brand-tag{font-size:11px; color:var(--text-dim); font-weight:500; letter-spacing:0.04em; text-transform:uppercase;}
+  .live-pill{display:flex; align-items:center; gap:6px; font-size:12px; color:var(--forest-light); font-weight:600; letter-spacing:0.03em;}
+  .live-dot{width:6px; height:6px; border-radius:50%; background:var(--forest-light); animation:blink 1.8s ease-in-out infinite;}
+  @keyframes blink{0%,100%{opacity:1;} 50%{opacity:0.25;}}
+  .topbar-meta{display:flex; align-items:center; gap:18px; font-size:12.5px; color:var(--text-dim);}
+  .topbar-meta b{color:var(--text); font-weight:500;}
+
+  /* ── Page header ───────────────────────────────── */
+  .page-head{padding:32px 0 22px; border-bottom:1px solid var(--line);}
+  .eyebrow{font-size:11.5px; color:var(--text-faint); text-transform:uppercase; letter-spacing:0.08em; font-weight:600; margin-bottom:8px;}
+  .page-title{font-size:22px; font-weight:700; letter-spacing:-0.01em;}
+  .page-sub{font-size:13.5px; color:var(--text-dim); margin-top:6px; max-width:560px; line-height:1.55;}
+
+  /* ── Zone selector strip ───────────────────────── */
+  .zones-row{display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; padding:22px 0 14px;}
+  .zone-chip{border:1px solid var(--line); border-radius:10px; padding:14px 16px; background:var(--panel); transition:border-color .15s ease, transform .1s ease; cursor:pointer; text-align:left; font-family:inherit; color:inherit; width:100%;}
+  .zone-chip:hover{border-color:var(--line-strong);}
+  .zone-chip:active{transform:scale(0.99);}
+  .zone-chip.active{border-color:var(--forest-light); background:var(--panel-2);}
+  .zone-chip.alert{border-color:var(--coral);}
+  .zone-chip-top{display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;}
+  .zone-chip-label{font-size:12px; color:var(--text-dim); font-weight:600;}
+  .zone-chip-status{font-size:10.5px; padding:2px 7px; border-radius:99px; font-weight:600; letter-spacing:0.02em;}
+  .status-normal{background:rgba(92,154,126,0.16); color:var(--forest-light);}
+  .status-flagged{background:var(--coral-dim); color:var(--coral);}
+  .zone-chip-temp{font-size:21px; font-weight:500;}
+  .zone-chip-range{font-size:11px; color:var(--text-faint); margin-top:2px;}
+
+  /* ── Simulation bar ────────────────────────────── */
+  .sim-bar{display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; border:1px dashed var(--line-strong); border-radius:10px; padding:14px 18px; margin-bottom:24px; background:rgba(242,240,233,0.02);}
+  .sim-bar-text{display:flex; flex-direction:column; gap:2px;}
+  .sim-bar-title{font-size:13px; font-weight:600;}
+  .sim-bar-sub{font-size:12px; color:var(--text-dim);}
+  .sim-btn{font-family:inherit; font-size:12.5px; font-weight:600; color:var(--coral); background:var(--coral-dim); border:1px solid rgba(226,114,91,0.35); border-radius:8px; padding:9px 16px; cursor:pointer; white-space:nowrap; transition:background .15s ease;}
+  .sim-btn:hover{background:rgba(226,114,91,0.22);}
+  .sim-btn:disabled{opacity:0.5; cursor:default;}
+  .reset-btn{font-family:inherit; font-size:12px; font-weight:600; color:var(--text-dim); background:transparent; border:1px solid var(--line-strong); border-radius:8px; padding:8px 14px; cursor:pointer; margin-top:16px; display:none;}
+  .reset-btn:hover{color:var(--text); border-color:var(--text-dim);}
+  .reset-btn.show{display:inline-block;}
+
+  /* ── Focus panel ───────────────────────────────── */
+  .focus-panel{border:1px solid var(--line); border-radius:14px; background:var(--panel); padding:28px; margin-bottom:24px; transition:border-color .25s ease;}
+  .focus-panel.alert{border-color:rgba(226,114,91,0.4);}
+  .focus-top{display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap; gap:16px; margin-bottom:6px;}
+  .focus-label{font-size:12.5px; color:var(--text-dim); font-weight:600; margin-bottom:6px;}
+  .focus-sub{font-size:12px; color:var(--text-faint);}
+  .status-badge{display:inline-flex; align-items:center; gap:7px; font-size:13px; font-weight:600; padding:7px 14px; border-radius:99px; background:rgba(92,154,126,0.14); color:var(--forest-light); border:1px solid rgba(92,154,126,0.3); transition:all .2s ease;}
+  .status-badge.alert{background:var(--coral-dim); color:var(--coral); border-color:rgba(226,114,91,0.4);}
+  .status-badge i{width:7px; height:7px; border-radius:50%; background:var(--forest-light); display:inline-block;}
+  .status-badge.alert i{background:var(--coral); animation:blink 1s ease-in-out infinite;}
+
+  .readout-row{display:flex; align-items:baseline; gap:14px; margin:18px 0 4px;}
+  .readout-temp{font-size:62px; font-weight:500; line-height:1; letter-spacing:-0.01em;}
+  .readout-unit{font-size:24px; color:var(--text-dim); font-weight:400;}
+  .readout-trend{font-size:13px; color:var(--text-faint); margin-bottom:6px;}
+
+  .spark-wrap{margin:18px 0 4px;}
+  .spark-label{font-size:11px; color:var(--text-faint); margin-bottom:6px; letter-spacing:0.02em;}
+
+  .metrics-row{display:grid; grid-template-columns:repeat(3, 1fr); gap:1px; background:var(--line); border:1px solid var(--line); border-radius:10px; overflow:hidden; margin-top:22px;}
+  .metric{background:var(--panel-2); padding:16px 18px;}
+  .metric-label{font-size:11.5px; color:var(--text-dim); font-weight:500; margin-bottom:6px;}
+  .metric-value{font-size:19px; font-weight:500;}
+  .metric-value.good{color:var(--forest-light);}
+  .metric-foot{font-size:10.5px; color:var(--text-faint); margin-top:3px;}
+
+  /* ── Anomaly note ──────────────────────────────── */
+  .anomaly-note{display:flex; gap:12px; align-items:flex-start; border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-top:18px; background:var(--panel-2); transition:all .2s ease;}
+  .anomaly-note.alert{background:var(--coral-dim); border-color:rgba(226,114,91,0.3);}
+  .anomaly-note i{width:18px; height:18px; border-radius:50%; background:rgba(92,154,126,0.18); display:flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:1px;}
+  .anomaly-note i::before{content:'✓'; font-size:11px; color:var(--forest-light); font-weight:700;}
+  .anomaly-note.alert i{background:rgba(226,114,91,0.22);}
+  .anomaly-note.alert i::before{content:'!'; color:var(--coral);}
+  .anomaly-text{font-size:12.5px; color:var(--text-dim); line-height:1.55;}
+  .anomaly-text b{color:var(--text); font-weight:600;}
+
+  /* ── Power section ─────────────────────────────── */
+  .section-head{display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:14px;}
+  .section-title{font-size:15px; font-weight:600;}
+  .section-meta{font-size:12px; color:var(--text-dim);}
+  .legend{display:flex; gap:18px; margin-bottom:14px; font-size:12px; color:var(--text-dim);}
+  .legend span{display:inline-flex; align-items:center; gap:6px;}
+  .legend i{width:9px; height:9px; border-radius:2px; display:inline-block;}
+  .chart-card{border:1px solid var(--line); border-radius:14px; background:var(--panel); padding:24px;}
+
+  /* ── Footer ticker ─────────────────────────────── */
+  .ticker{border-top:1px solid var(--line); border-bottom:1px solid var(--line); padding:16px 0; margin-top:8px;}
+  .ticker-row{display:grid; grid-template-columns:repeat(4, 1fr); gap:18px;}
+  .ticker-item{text-align:left;}
+  .ticker-value{font-size:18px; font-weight:500;}
+  .ticker-label{font-size:11px; color:var(--text-faint); margin-top:2px;}
+
+  .foot-note{font-size:11.5px; color:var(--text-faint); text-align:center; padding-top:22px; line-height:1.7;}
+  .foot-note a{color:var(--text-dim); border-bottom:1px solid var(--line);}
+
+  @media (max-width:640px){
+    .zones-row{grid-template-columns:1fr;}
+    .metrics-row{grid-template-columns:1fr;}
+    .ticker-row{grid-template-columns:repeat(2,1fr);}
+    .readout-temp{font-size:48px;}
+    .topbar-meta{display:none;}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="wrap topbar-inner">
+    <div class="brand">
+      <span class="brand-mark"></span>
+      <div>
+        <div class="brand-name">KilimoChills</div>
+        <div class="brand-tag">Unit telemetry</div>
+      </div>
+    </div>
+    <div class="topbar-meta">
+      <span><b>Gikomba Market</b> · Nairobi, KE</span>
+      <span>Unit ID <span class="mono">KC-014</span></span>
+    </div>
+    <div class="live-pill"><span class="live-dot"></span> LIVE</div>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <div class="page-head">
+    <div class="eyebrow">Hybrid solar + grid cold storage — field unit</div>
+    <div class="page-title">Zone 1 monitoring</div>
+    <div class="page-sub">Real-time temperature, compressor health, and power source data from a deployed KilimoChills unit. Readings refresh automatically.</div>
+  </div>
+
+  <div class="zones-row" id="zones-row">
+    <button class="zone-chip active" data-zone="1" type="button">
+      <div class="zone-chip-top">
+        <span class="zone-chip-label">Zone 1 · Herbs &amp; perishables</span>
+        <span class="zone-chip-status status-normal" data-status-chip="1">Normal</span>
+      </div>
+      <div class="zone-chip-temp mono" id="chip-temp-1">1.4°C</div>
+      <div class="zone-chip-range">Target range 0–2°C</div>
+    </button>
+    <button class="zone-chip" data-zone="2" type="button">
+      <div class="zone-chip-top">
+        <span class="zone-chip-label">Zone 2 · Leafy veg &amp; tomatoes</span>
+        <span class="zone-chip-status status-normal" data-status-chip="2">Normal</span>
+      </div>
+      <div class="zone-chip-temp mono" id="chip-temp-2">5.2°C</div>
+      <div class="zone-chip-range">Target range 3–7°C</div>
+    </button>
+    <button class="zone-chip" data-zone="3" type="button">
+      <div class="zone-chip-top">
+        <span class="zone-chip-label">Zone 3 · Roots &amp; tropical fruit</span>
+        <span class="zone-chip-status status-normal" data-status-chip="3">Normal</span>
+      </div>
+      <div class="zone-chip-temp mono" id="chip-temp-3">11.8°C</div>
+      <div class="zone-chip-range">Target range 8–15°C</div>
+    </button>
+  </div>
+
+  <div class="sim-bar">
+    <div class="sim-bar-text">
+      <span class="sim-bar-title">Try it — simulate a sensor fault</span>
+      <span class="sim-bar-sub">Trigger an early-stage compressor anomaly on the selected zone and watch the detection layer respond.</span>
+    </div>
+    <button class="sim-btn" id="sim-btn" type="button">Simulate fault on Zone <span id="sim-zone-num">1</span></button>
+  </div>
+
+  <div class="focus-panel">
+    <div class="focus-top">
+      <div>
+        <div class="focus-label" id="focus-label">Zone 1 — Herbs &amp; highly perishable</div>
+        <div class="focus-sub">Sensor <span class="mono" id="focus-sensor">TMP-01A</span> · syncing every 4s</div>
+      </div>
+      <span class="status-badge" id="status-badge"><i></i> Anomaly detection: normal</span>
+    </div>
+
+    <div class="readout-row">
+      <span class="readout-temp mono" id="main-temp">1.4</span>
+      <span class="readout-unit">°C</span>
+    </div>
+    <div class="readout-trend">Target <span id="focus-range">0–2°C</span> · last synced <span class="mono" id="sync-time">2s</span> ago</div>
+
+    <div class="spark-wrap">
+      <div class="spark-label">Last 60 minutes</div>
+      <svg id="sparkline" width="100%" height="48" viewBox="0 0 600 48" preserveAspectRatio="none"></svg>
+    </div>
+
+    <div class="metrics-row">
+      <div class="metric">
+        <div class="metric-label">Compressor cycle health</div>
+        <div class="metric-value good mono" id="metric-health">98%</div>
+        <div class="metric-foot" id="metric-health-foot">No degradation pattern detected</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Solar share, today</div>
+        <div class="metric-value mono" id="solar-share">71%</div>
+        <div class="metric-foot">Grid covers overnight draw</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Uptime, last 30 days</div>
+        <div class="metric-value good mono" id="metric-uptime">99.6%</div>
+        <div class="metric-foot">2 short grid-only intervals</div>
+      </div>
+    </div>
+
+    <div class="anomaly-note" id="anomaly-note">
+      <i id="anomaly-icon"></i>
+      <div class="anomaly-text" id="anomaly-text"><b>Predictive maintenance active.</b> The model compares each cooling cycle against this compressor's own baseline and flags drift consistent with early-stage failure — before a vendor's produce is at risk. No anomalies detected in the current cycle.</div>
+    </div>
+
+    <button class="reset-btn" id="reset-btn" type="button">Reset to normal</button>
+  </div>
+
+  <div class="section-head">
+    <div class="section-title">Solar vs grid draw — last 24 hours</div>
+    <div class="section-meta">Today's solar share: <span class="mono">71%</span></div>
+  </div>
+  <div class="legend">
+    <span><i style="background:var(--solar);"></i> Solar</span>
+    <span><i style="background:var(--grid-c);"></i> Grid</span>
+  </div>
+  <div class="chart-card">
+    <div style="position:relative; width:100%; height:240px;">
+      <canvas id="powerChart" role="img" aria-label="Stacked bar chart of solar versus grid power draw in watts across 24 hourly intervals for zone 1. Solar covers most of the load from late morning through early evening; grid covers the overnight and early morning hours.">Hourly power draw: solar peaks near 95W around midday, grid covers roughly 15 to 25W overnight.</canvas>
+    </div>
+  </div>
+
+  <div class="ticker">
+    <div class="ticker-row">
+      <div class="ticker-item">
+        <div class="ticker-value mono" id="vendors-today">41</div>
+        <div class="ticker-label">Vendors served today</div>
+      </div>
+      <div class="ticker-item">
+        <div class="ticker-value mono">68 kg</div>
+        <div class="ticker-label">Produce preserved today</div>
+      </div>
+      <div class="ticker-item">
+        <div class="ticker-value mono">KES 8,200</div>
+        <div class="ticker-label">Revenue collected today</div>
+      </div>
+      <div class="ticker-item">
+        <div class="ticker-value mono">0</div>
+        <div class="ticker-label">Active anomaly flags</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot-note">
+    KilimoChills · Hybrid solar-and-grid cold storage for informal food markets<br>
+    This is a live telemetry view of a single deployed unit. Sample data shown reflects typical operating ranges from field testing.
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+  // ── Zone data model ────────────────────────────────────
+  const zones = {
+    1: { name:'Zone 1 — Herbs & highly perishable', sensor:'TMP-01A', range:'0–2°C', base:1.4, min:0.1, max:1.9, chipMax:2.0 },
+    2: { name:'Zone 2 — Leafy vegetables & tomatoes', sensor:'TMP-02A', range:'3–7°C', base:5.2, min:3.1, max:6.9, chipMax:8.0 },
+    3: { name:'Zone 3 — Roots & tropical fruit', sensor:'TMP-03A', range:'8–15°C', base:11.8, min:8.2, max:14.8, chipMax:16.0 },
+  };
+  let activeZone = 1;
+  let faulted = { 1:false, 2:false, 3:false };
+  let syncSeconds = 2;
+
+  const els = {
+    label: document.getElementById('focus-label'),
+    sensor: document.getElementById('focus-sensor'),
+    range: document.getElementById('focus-range'),
+    badge: document.getElementById('status-badge'),
+    temp: document.getElementById('main-temp'),
+    health: document.getElementById('metric-health'),
+    healthFoot: document.getElementById('metric-health-foot'),
+    uptime: document.getElementById('metric-uptime'),
+    panel: document.querySelector('.focus-panel'),
+    note: document.getElementById('anomaly-note'),
+    noteText: document.getElementById('anomaly-text'),
+    resetBtn: document.getElementById('reset-btn'),
+    simBtn: document.getElementById('sim-btn'),
+    simZoneNum: document.getElementById('sim-zone-num'),
+  };
+
+  function renderZone(){
+    const z = zones[activeZone];
+    const isFaulted = faulted[activeZone];
+
+    els.label.innerHTML = z.name.replace('&','&amp;');
+    els.sensor.textContent = z.sensor;
+    els.range.textContent = z.range;
+    els.simZoneNum.textContent = activeZone;
+
+    document.querySelectorAll('.zone-chip').forEach(c => {
+      c.classList.toggle('active', Number(c.dataset.zone) === activeZone);
+    });
+
+    if (isFaulted){
+      els.badge.classList.add('alert');
+      els.badge.innerHTML = '<i></i> Anomaly detection: flagged';
+      els.panel.classList.add('alert');
+      els.health.textContent = '61%';
+      els.health.classList.remove('good');
+      els.healthFoot.textContent = 'Cycle drift detected, above baseline';
+      els.uptime.classList.remove('good');
+      els.note.classList.add('alert');
+      els.noteText.innerHTML = '<b>Anomaly flagged.</b> This compressor\u2019s current cooling cycle is drawing longer and recovering slower than its own 30-day baseline \u2014 a pattern consistent with early-stage wear. A maintenance alert has been queued before any produce is at risk.';
+      els.resetBtn.classList.add('show');
+      els.simBtn.disabled = true;
+    } else {
+      els.badge.classList.remove('alert');
+      els.badge.innerHTML = '<i></i> Anomaly detection: normal';
+      els.panel.classList.remove('alert');
+      els.health.textContent = '98%';
+      els.health.classList.add('good');
+      els.healthFoot.textContent = 'No degradation pattern detected';
+      els.uptime.classList.add('good');
+      els.note.classList.remove('alert');
+      els.noteText.innerHTML = '<b>Predictive maintenance active.</b> The model compares each cooling cycle against this compressor\u2019s own baseline and flags drift consistent with early-stage failure \u2014 before a vendor\u2019s produce is at risk. No anomalies detected in the current cycle.';
+      els.resetBtn.classList.remove('show');
+      els.simBtn.disabled = false;
+    }
+
+    els.temp.textContent = z.base.toFixed(1);
+    const chipTemp = document.getElementById('chip-temp-'+activeZone);
+    if (chipTemp) chipTemp.textContent = z.base.toFixed(1) + '°C';
+
+    updateChipStatus(activeZone);
+    drawSpark();
+  }
+
+  function updateChipStatus(zoneNum){
+    const chipStatus = document.querySelector('[data-status-chip="'+zoneNum+'"]');
+    const chip = document.querySelector('.zone-chip[data-zone="'+zoneNum+'"]');
+    if (faulted[zoneNum]){
+      chipStatus.textContent = 'Flagged';
+      chipStatus.classList.remove('status-normal');
+      chipStatus.classList.add('status-flagged');
+      chip.classList.add('alert');
+    } else {
+      chipStatus.textContent = 'Normal';
+      chipStatus.classList.add('status-normal');
+      chipStatus.classList.remove('status-flagged');
+      chip.classList.remove('alert');
+    }
+  }
+
+  // ── Zone chip clicks ───────────────────────────────────
+  document.querySelectorAll('.zone-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      activeZone = Number(chip.dataset.zone);
+      renderZone();
+    });
+  });
+
+  // ── Fault simulation ───────────────────────────────────
+  els.simBtn.addEventListener('click', () => {
+    faulted[activeZone] = true;
+    renderZone();
+  });
+  els.resetBtn.addEventListener('click', () => {
+    faulted[activeZone] = false;
+    renderZone();
+  });
+
+  // ── Live sync ticker ───────────────────────────────────
+  setInterval(() => {
+    syncSeconds += 4;
+    if (syncSeconds > 30) syncSeconds = 2;
+    document.getElementById('sync-time').textContent = syncSeconds + 's';
+  }, 4000);
+
+  // ── Live temperature jitter, all zones ─────────────────
+  setInterval(() => {
+    Object.keys(zones).forEach(num => {
+      const z = zones[num];
+      const jitter = (Math.random() * 0.4 - 0.2);
+      let t = Math.max(z.min, Math.min(z.max, z.base + jitter));
+      const chipTemp = document.getElementById('chip-temp-'+num);
+      if (chipTemp) chipTemp.textContent = t.toFixed(1) + '°C';
+      if (Number(num) === activeZone) els.temp.textContent = t.toFixed(1);
+    });
+  }, 4000);
+
+  // ── Vendors today ticking up occasionally ─────────────
+  const vendorsEl = document.getElementById('vendors-today');
+  let vendors = 41;
+  setInterval(() => {
+    if (Math.random() > 0.6) {
+      vendors += 1;
+      vendorsEl.textContent = vendors;
+    }
+  }, 9000);
+
+  // ── Sparkline (last 60 min, reflects active zone + fault) ─
+  function drawSpark(){
+    const z = zones[activeZone];
+    const isFaulted = faulted[activeZone];
+    const points = [];
+    let v = z.base;
+    for (let i = 0; i < 30; i++){
+      let driftFactor = isFaulted ? (i / 30) * 0.6 : 0;
+      v += (Math.random() * 0.3 - 0.15) + (isFaulted ? Math.random()*0.04 : 0);
+      v = Math.max(z.min, Math.min(z.max + driftFactor, v));
+      points.push(v);
+    }
+    const w = 600, h = 48, max = z.chipMax, min = 0;
+    const stepX = w / (points.length - 1);
+    const lineColor = isFaulted ? '#E2725B' : '#5C9A7E';
+    const svg = document.getElementById('sparkline');
+    svg.innerHTML =
+      '<polyline points="' + points.map((p,i)=> (i*stepX).toFixed(1)+','+(h-((p-min)/(max-min))*h).toFixed(1)).join(' ') + '" fill="none" stroke="'+lineColor+'" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>';
+  }
+  drawSpark();
+
+  // ── Power chart ────────────────────────────────────────
+  const hours = Array.from({length: 24}, (_, i) => {
+    const h = i % 24;
+    return (h === 0 ? '12a' : h < 12 ? h+'a' : h === 12 ? '12p' : (h-12)+'p');
+  });
+  const solar = [0,0,0,0,0,0,8,28,52,74,88,95,96,93,85,68,42,18,4,0,0,0,0,0];
+  const grid  = [22,21,20,20,19,21,14,4,0,0,0,0,0,0,0,0,6,12,20,23,24,22,21,20];
+
+  new Chart(document.getElementById('powerChart'), {
+    type: 'bar',
+    data: {
+      labels: hours,
+      datasets: [
+        { label: 'Solar', data: solar, backgroundColor: '#E0A458', stack: 's', borderRadius: 2 },
+        { label: 'Grid', data: grid, backgroundColor: '#8A9290', stack: 's', borderRadius: 2 }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { stacked: true, ticks: { color: '#6B6E69', font:{ family:'JetBrains Mono', size:10 } }, grid: { display: false }, border:{ color:'rgba(242,240,233,0.08)' } },
+        y: { stacked: true, ticks:{ color:'#6B6E69', font:{ family:'JetBrains Mono', size:10 } }, grid: { color: 'rgba(242,240,233,0.06)' }, border:{ display:false }, title:{ display:true, text:'Watts', color:'#6B6E69', font:{ size:11 } } }
+      }
+    }
+  });
+</script>
+
+</body>
+</html>
